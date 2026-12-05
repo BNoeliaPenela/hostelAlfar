@@ -1,8 +1,17 @@
+// El primer token de cada valor es el color base (se usa también para los puntos de la leyenda).
 export const statusColors = {
-    libre: "bg-green-400 hover:bg-green-600",
-    ocupada: "bg-red-500 hover:bg-red-600",
-    limpieza: "bg-yellow-500 hover:bg-yellow-600",
-    proceso: "bg-blue-500 hover:bg-blue-600",
+    libre: "bg-emerald-500 hover:bg-emerald-600 shadow-emerald-500/30",
+    ocupada: "bg-coral hover:bg-coral-dark shadow-coral/30",
+    limpieza: "bg-amber-400 hover:bg-amber-500 shadow-amber-400/30",
+    proceso: "bg-sea hover:bg-primary shadow-sea/30",
+}
+
+// Fondo suave por estado, para tarjetas de resumen y etiquetas.
+export const statusSoftColors = {
+    libre: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+    ocupada: "bg-orange-50 text-coral-dark ring-orange-200",
+    limpieza: "bg-amber-50 text-amber-700 ring-amber-200",
+    proceso: "bg-cyan-50 text-primary ring-cyan-200",
 }
 
 export const statusLabels = {

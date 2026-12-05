@@ -1,5 +1,73 @@
 @import "tailwindcss";
 
+/*
+ * Tema "costa" de Hostel Alfar (Mar del Plata): azul mar profundo, turquesa,
+ * coral de atardecer y fondo arena. Estos tokens alimentan las clases que ya
+ * usan los componentes (bg-primary, text-muted-foreground, border-input, ...).
+ */
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+
+  --color-background: #f7f3ec;
+  --color-foreground: #0d2535;
+
+  --color-card: #ffffff;
+  --color-card-foreground: #0d2535;
+
+  --color-primary: #0b7a8a;
+  --color-primary-foreground: #ffffff;
+
+  --color-secondary: #efe6d8;
+  --color-secondary-foreground: #0d2535;
+
+  --color-accent: #e6f5f5;
+  --color-accent-foreground: #0b5f6c;
+
+  --color-muted: #eef1f2;
+  --color-muted-foreground: #5d6d78;
+
+  --color-destructive: #e0393e;
+  --color-destructive-foreground: #ffffff;
+
+  --color-border: #e6dfd3;
+  --color-input: #d9d0c1;
+  --color-ring: #0b9cad;
+
+  /* Marca */
+  --color-ocean-950: #061a26;
+  --color-ocean-900: #0a2738;
+  --color-ocean-800: #0f3a52;
+  --color-ocean-700: #13506b;
+  --color-sea: #12a4b5;
+  --color-coral: #ff6f4f;
+  --color-coral-dark: #e8553a;
+  --color-sun: #ffb547;
+  --color-sand: #f2e7d5;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans;
+  }
+
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-border);
+  }
+}
+
+@layer components {
+  /* Contenedor del contenido de cada página */
+  .card {
+    @apply rounded-2xl border border-border bg-card shadow-[0_1px_2px_rgba(13,37,53,0.04),0_12px_32px_-16px_rgba(13,37,53,0.18)];
+  }
+}
+
 .field-error {
   color: #dc2626;
   font-size: 0.85rem;

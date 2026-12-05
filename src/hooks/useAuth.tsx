@@ -1,16 +1,14 @@
-//logica de autenticación y cierre de sesión
-//reutilizable en toda la app
+// Lógica de cierre de sesión, reutilizable en toda la app
 import { useNavigate } from "react-router-dom";
+import { authService } from "@/features/auth/services/authService";
 
 export const useAuth = () => {
     const nav = useNavigate();
 
     const logout = () => {
-        sessionStorage.removeItem("authed");
-        nav("/login");
+        authService.logout();
+        nav("/login", { replace: true });
     };
-    //lógica para verificar si está autenticado, etc.
-    /*const isAuthenticated = () => sessionStorage.getItem("authed") === "true";
-    return { logout, isAuthenticated };*/
-    return { logout };
-    };
+
+    return { logout, isAuthenticated: authService.isAuthenticated };
+};

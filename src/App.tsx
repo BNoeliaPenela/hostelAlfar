@@ -7,6 +7,8 @@ import GuestsPage from "./features/guests/GuestsPage";
 import ReportsPage from "./features/reports/ReportsPage";
 import LoginPage from "./features/auth/LoginPage";
 import { BedsPage } from "./features/beds/BedsPage";
+import { RequireAuth } from "./features/auth/RequireAuth";
+import { authService } from "./features/auth/services/authService";
 
 function App() {
   return (
@@ -14,7 +16,14 @@ function App() {
       <Route path="/login" element={<LoginPage />} />
 
       {/* Layout principal con Sidebar */}
-      <Route path="/home" element={<HomePage />}>
+      <Route
+        path="/home"
+        element={
+          <RequireAuth>
+            <HomePage />
+          </RequireAuth>
+        }
+      >
         <Route index element={<BedsPage />} />   {/* 👈 ruta inicial */}
         <Route path="camas" element={<BedsPage />} />  
         <Route path="reservas" element={<ReservationPage />} />
@@ -24,7 +33,7 @@ function App() {
       </Route>
 
       {/* Redirección por defecto */}
-      <Route path="*" element={<Navigate to="/login" replace />} />
+      <Route path="*" element={<Navigate to={authService.isAuthenticated() ? "/home" : "/login"} replace />} />
     </Routes>
   );
 }

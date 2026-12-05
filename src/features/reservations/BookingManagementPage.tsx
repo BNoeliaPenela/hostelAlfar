@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { AlertTriangle, Plus } from "lucide-react"
+import { REFRESH_MS, useAutoRefresh } from "@/hooks/useAutoRefresh"
 import { Button } from "../../components/ui/Button"
 import { Input } from "../../components/ui/Input"
 import type { reservation } from "./types/reservations"
@@ -86,19 +87,19 @@ export function BookingManagementPage() {
 
   const needsAll = statusFilter === "todas" || statusFilter === "completadas" || statusFilter === "canceladas"
 
-  const loadAllReservations = async () => {
-    setAllLoading(true)
-    setAllError(null)
+  const loadAllReservations = async (options?: { silent?: boolean }) => {
+    if (!options?.silent) setAllLoading(true)
     try {
       const data = await fetchReservations()
       setAllReservations(data)
       setAllLoaded(true)
+      setAllError(null)
     } catch (error) {
       const anyErr: any = error as any
       const msg = anyErr?.response?.data?.detail || anyErr?.message || "No se pudo cargar la lista de reservas."
       setAllError(msg)
     } finally {
-      setAllLoading(false)
+      if (!options?.silent) setAllLoading(false)
     }
   }
 
@@ -108,6 +109,21 @@ export function BookingManagementPage() {
     loadAllReservations()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [needsAll])
+
+  // Tiempo real: la lista completa también se mantiene al día.
+  useAutoRefresh(() => loadAllReservations({ silent: true }), REFRESH_MS.reservations, allLoaded)
+
+  // Tras una acción hecha en esta pestaña (crear, check-in, etc.) se recarga al instante.
+  useEffect(() => {
+    if (!allLoaded) return
+    const handler = () => void loadAllReservations({ silent: true })
+    window.addEventListener("reservations:futureReload", handler)
+    window.addEventListener("beds:reload", handler)
+    return () => {
+      window.removeEventListener("reservations:futureReload", handler)
+      window.removeEventListener("beds:reload", handler)
+    }
+  }, [allLoaded])
 
   useEffect(() => {
     if (!fromDate && !toDate) {

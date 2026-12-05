@@ -1,8 +1,6 @@
-// src/services/authService.ts
+// src/features/auth/services/authService.tsx
 import axios from "axios";
-import { setTokens, clearTokens } from "../../../lib/apiClient"; // Asegúrate de que la ruta sea correcta
-
-const BASE_URL = "http://localhost:8000"; 
+import { API_ROOT, clearTokens, hasSession, setTokens } from "../../../lib/apiClient";
 
 interface UserCredentials {
   username: string;
@@ -12,11 +10,7 @@ interface UserCredentials {
 export const authService = {
   login: async ({ username, password }: UserCredentials): Promise<boolean> => {
     try {
-      const response = await axios.post(`${BASE_URL}/api/login/`, {
-        username,
-        password,
-      });
-
+      const response = await axios.post(`${API_ROOT}/api/login/`, { username, password });
       const { access, refresh } = response.data;
       if (access && refresh) {
         setTokens(access, refresh);
@@ -33,10 +27,6 @@ export const authService = {
     clearTokens();
   },
 
-  isAuthenticated: (): boolean => {
-    // Lee el accessToken desde el localStorage, usando la clave correcta.
-    // Una verificación más robusta sería verificar también el token de refresco.
-    const accessToken = localStorage.getItem("accessToken");
-    return Boolean(accessToken);
-  },
+  /** Hay sesión guardada. Si el access token venció, el interceptor lo renueva solo. */
+  isAuthenticated: (): boolean => hasSession(),
 };

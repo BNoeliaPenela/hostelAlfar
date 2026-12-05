@@ -1,15 +1,31 @@
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/Dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/Select";
 import { ConfirmModal } from "@/features/reservations/resComponents/ConfirmModal";
 import { HostelSection } from "@/features/beds/bedComponents/HostelSection";
 import { useBeds } from "@/features/beds/hooks/useBeds";
 import type { BedStatus } from "@/features/beds/types/beds";
-import { HOSTEL_LAYOUT, statusColors, statusLabels } from "@/lib/bedsConst";
+import { HOSTEL_LAYOUT, statusColors, statusLabels, statusSoftColors } from "@/lib/bedsConst";
+import { BedDouble, Clock3, RefreshCw, Sparkles, UserRound } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
 
 const STATUS_ORDER: BedStatus[] = ["libre", "ocupada", "limpieza", "proceso"];
+
+const STATUS_HELP: Record<BedStatus, string> = {
+  libre: "Disponible.",
+  ocupada: "Hay un huésped con check-in hecho. Se libera al registrar el check-out.",
+  limpieza: "Pendiente de limpieza (se marca sola al hacer el check-out).",
+  proceso: "Hay un huésped por llegar (check-in en menos de 20 minutos o todavía no llegó).",
+};
+
+const STATUS_ICONS: Record<BedStatus, LucideIcon> = {
+  libre: BedDouble,
+  ocupada: UserRound,
+  limpieza: Sparkles,
+  proceso: Clock3,
+};
+
+type PendingAction = "clean" | "dirty" | null;
 
 export function BedsPage() {
   const {
@@ -17,58 +33,79 @@ export function BedsPage() {
     selectedBed,
     isDialogOpen,
     handleBedClick,
-    handleStatusChange,
     getStatusCount,
     setIsDialogOpen,
     reloadBeds,
     loadingBeds,
     statusUpdating,
     error,
+    lastUpdated,
     handleCleanSelected,
+    handleMarkForCleaning,
   } = useBeds();
 
-  const [isCleanConfirmOpen, setIsCleanConfirmOpen] = useState(false);
-  const [cleanModalError, setCleanModalError] = useState<string | null>(null);
+  const totalBeds = beds.length;
+  const occupancy = totalBeds ? Math.round((getStatusCount("ocupada") / totalBeds) * 100) : 0;
 
-  const openCleanConfirm = () => {
-    setCleanModalError(null);
-    setIsCleanConfirmOpen(true);
+  const [pendingAction, setPendingAction] = useState<PendingAction>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const openConfirm = (action: Exclude<PendingAction, null>) => {
+    setActionError(null);
+    setPendingAction(action);
   };
 
-  const confirmClean = async () => {
-    setCleanModalError(null);
-    const result = await handleCleanSelected();
+  const confirmAction = async () => {
+    setActionError(null);
+    const result = pendingAction === "clean" ? await handleCleanSelected() : await handleMarkForCleaning();
     if (result.ok) {
-      setIsCleanConfirmOpen(false);
+      setPendingAction(null);
     } else {
-      setCleanModalError(result.message || "No pudimos limpiar la cama. Intenta nuevamente.");
+      setActionError(result.message || "No se pudo completar la acción. Intenta nuevamente.");
     }
   };
 
   return (
     <div className="space-y-6 p-4 lg:p-0">
-      {/* Header con estadísticas */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-center gap-3">
-          <h2 className="text-xl sm:text-2xl font-bold text-gray-900">Gestión de Camas</h2>
-          <Button variant="outline" size="sm" onClick={reloadBeds} disabled={loadingBeds}>
-            Actualizar
-          </Button>
-        </div>
-        <div className="flex flex-wrap gap-2 justify-center lg:justify-start">
-          {STATUS_ORDER.map((status) => (
-            <Badge key={status} variant="outline" className="px-3 py-2 min-w-[120px] justify-center">
-              <div className={`w-3 h-3 rounded-full mr-2 ${statusColors[status].split(" ")[0]}`} />
-              <span className="text-sm">
-                {statusLabels[status]}: {getStatusCount(status)}
+      {/* Encabezado */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h3 className="text-lg font-bold text-ocean-900">Mapa del dormitorio</h3>
+          <p className="text-sm text-muted-foreground">
+            {totalBeds} camas · {occupancy}% ocupado
+            {lastUpdated && (
+              <span title="Se actualiza sola cada pocos segundos">
+                {" "}· actualizado {lastUpdated.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })}
               </span>
-            </Badge>
-          ))}
+            )}
+          </p>
         </div>
+        <Button variant="outline" size="sm" onClick={reloadBeds} disabled={loadingBeds} className="gap-2 self-start sm:self-auto">
+          <RefreshCw className={`h-4 w-4 ${loadingBeds ? "animate-spin" : ""}`} />
+          Actualizar
+        </Button>
+      </div>
+
+      {/* Resumen por estado */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {STATUS_ORDER.map((status) => {
+          const Icon = STATUS_ICONS[status];
+          return (
+            <div key={status} className={`flex items-center gap-3 rounded-2xl p-3 ring-1 sm:p-4 ${statusSoftColors[status]}`}>
+              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white shadow-md sm:h-10 sm:w-10 ${statusColors[status].split(" ")[0]}`}>
+                <Icon className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-2xl font-extrabold leading-none text-ocean-900">{getStatusCount(status)}</p>
+                <p className="mt-1 text-xs font-semibold leading-tight">{statusLabels[status]}</p>
+              </div>
+            </div>
+          );
+        })}
       </div>
 
       {error && (
-        <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700 flex items-start justify-between gap-4">
+        <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 flex items-start justify-between gap-4">
           <span>{error}</span>
           <Button variant="outline" size="sm" onClick={reloadBeds} disabled={loadingBeds}>
             Reintentar
@@ -77,20 +114,20 @@ export function BedsPage() {
       )}
 
       {/* Layout horizontal del hostel */}
-      <div className="bg-gray-100 p-4 lg:p-6 rounded-lg w-full overflow-x-auto">
+      <div className="w-full overflow-x-auto rounded-2xl bg-gradient-to-br from-sand via-background to-cyan-50 p-4 ring-1 ring-border lg:p-6">
         {loadingBeds && beds.length === 0 ? (
-          <p className="text-sm text-gray-500">Cargando estado de las camas...</p>
+          <p className="text-sm text-muted-foreground">Cargando estado de las camas...</p>
         ) : beds.length === 0 ? (
-          <p className="text-sm text-gray-500">No hay información de camas disponible.</p>
+          <p className="text-sm text-muted-foreground">No hay información de camas disponible.</p>
         ) : (
-          <div className="flex flex-col lg:flex-row items-center justify-center space-y-8 lg:space-y-0 lg:space-x-8 lg:min-w-max py-4">
+          <div className="flex flex-col lg:flex-row items-center justify-center space-y-8 lg:space-y-0 lg:space-x-2 lg:min-w-max py-2">
             {HOSTEL_LAYOUT.map((section, index) => (
               <div key={section.sectionId} className="flex items-center w-full lg:w-auto">
                 <HostelSection section={section} beds={beds} onBedClick={handleBedClick} />
 
                 {index < HOSTEL_LAYOUT.length - 1 && (
-                  <div className="hidden lg:block h-24 lg:h-28 w-8 lg:w-10 bg-gradient-to-b from-gray-200 via-gray-300 to-gray-200 rounded-full mx-6 flex items-center justify-center">
-                    <span className="text-xs text-gray-500 transform -rotate-90 whitespace-nowrap">Pasillo</span>
+                  <div className="hidden lg:flex h-28 w-8 mx-3 items-center justify-center rounded-full border-2 border-dashed border-input bg-white/60">
+                    <span className="-rotate-90 whitespace-nowrap text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">Pasillo</span>
                   </div>
                 )}
               </div>
@@ -99,80 +136,78 @@ export function BedsPage() {
         )}
       </div>
 
-      {/* Modal de detalles */}
+      {/* Modal de detalles: se actualiza solo si otro recepcionista cambia la cama */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Cama {selectedBed?.id} - Detalles</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4 p-6">
-            <div>
-              <label className="text-sm font-medium">Estado actual:</label>
-              <Select value={selectedBed?.status} onValueChange={handleStatusChange} disabled={statusUpdating}>
-                <SelectTrigger className="mt-1">
-                  <SelectValue placeholder="Selecciona un estado" />
-                </SelectTrigger>
-                <SelectContent className="bg-white">
-                  <SelectItem value="libre" className="hover:bg-gray-200">
-                    Libre
-                  </SelectItem>
-                  <SelectItem value="ocupada" className="hover:bg-gray-200">
-                    Ocupada
-                  </SelectItem>
-                  <SelectItem value="limpieza" className="hover:bg-gray-200">
-                    Para limpiar
-                  </SelectItem>
-                  <SelectItem value="proceso" className="hover:bg-gray-200">
-                    En proceso
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-              {statusUpdating && <p className="text-xs text-gray-500 mt-1">Actualizando estado...</p>}
-            </div>
-
-            {/* Acción rápida: limpiar cama */}
-            <div className="flex items-center justify-between">
-              <div />
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={selectedBed?.status !== "limpieza" || statusUpdating}
-                onClick={openCleanConfirm}
-              >
-                Marcar como limpia
-              </Button>
-            </div>
-
-            {selectedBed?.guest && (
-              <div className="bg-gray-100 p-4 rounded-lg">
-                <h4 className="font-medium mb-2">Huésped actual:</h4>
-                <p>
-                  <strong>Nombre:</strong> {selectedBed.guest.name}
-                </p>
-                <p>
-                  <strong>Check-in:</strong> {selectedBed.guest.checkIn}
-                </p>
-                <p>
-                  <strong>Check-out:</strong> {selectedBed.guest.checkOut}
-                </p>
+          {selectedBed && (
+            <div className="space-y-4 p-6">
+              <div className="space-y-1">
+                <span className="text-sm font-medium">Estado actual:</span>
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`inline-flex items-center rounded-full px-3 py-1 text-sm font-semibold text-white ${statusColors[selectedBed.status].split(" ")[0]}`}
+                  >
+                    {statusLabels[selectedBed.status]}
+                  </span>
+                </div>
+                <p className="text-xs text-gray-500">{STATUS_HELP[selectedBed.status]}</p>
+                {selectedBed.needsCleaning && selectedBed.status === "ocupada" && (
+                  <p className="text-xs text-amber-700">También está marcada para limpiar.</p>
+                )}
               </div>
-            )}
 
-            <div className="flex justify-end">
-              <Button variant="outline" onClick={() => setIsDialogOpen(false)}>
-                Cerrar
-              </Button>
+              {selectedBed.guest && (
+                <div className="space-y-1 rounded-xl bg-accent p-4 text-sm ring-1 ring-cyan-100">
+                  <h4 className="font-medium mb-1">
+                    {selectedBed.status === "ocupada" ? "Huésped actual" : "Próximo huésped"}
+                    <span className="ml-2 text-xs font-normal text-gray-500">
+                      Reserva #{selectedBed.guest.reservationId}
+                    </span>
+                  </h4>
+                  <p>
+                    <strong>Nombre:</strong> {selectedBed.guest.name}
+                  </p>
+                  <p>
+                    <strong>Check-in:</strong> {selectedBed.guest.checkIn}
+                  </p>
+                  <p>
+                    <strong>Check-out:</strong> {selectedBed.guest.checkOut}
+                  </p>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                {selectedBed.needsCleaning ? (
+                  <Button variant="outline" size="sm" disabled={statusUpdating} onClick={() => openConfirm("clean")}>
+                    Marcar como limpia
+                  </Button>
+                ) : (
+                  <Button variant="outline" size="sm" disabled={statusUpdating} onClick={() => openConfirm("dirty")}>
+                    Marcar para limpiar
+                  </Button>
+                )}
+                <Button variant="outline" onClick={() => setIsDialogOpen(false)}>
+                  Cerrar
+                </Button>
+              </div>
             </div>
-          </div>
+          )}
         </DialogContent>
       </Dialog>
 
       <ConfirmModal
-        open={isCleanConfirmOpen}
-        title="Confirmar limpieza"
+        open={pendingAction !== null}
+        title={pendingAction === "clean" ? "Confirmar limpieza" : "Marcar para limpiar"}
         message={
           <div className="space-y-2">
-            <p>{`¿Marcar la cama ${selectedBed?.id ?? ""} como limpia?`}</p>
+            <p>
+              {pendingAction === "clean"
+                ? `¿Marcar la cama ${selectedBed?.id ?? ""} como limpia?`
+                : `¿Marcar la cama ${selectedBed?.id ?? ""} como pendiente de limpieza?`}
+            </p>
             {selectedBed && (
               <div className="rounded-md bg-muted/40 px-3 py-2 text-xs text-muted-foreground space-y-1">
                 <p>
@@ -185,9 +220,9 @@ export function BedsPage() {
         cancelText="Cancelar"
         confirmText="Confirmar"
         loading={statusUpdating}
-        error={cleanModalError}
-        onClose={() => (!statusUpdating ? setIsCleanConfirmOpen(false) : null)}
-        onConfirm={confirmClean}
+        error={actionError}
+        onClose={() => (!statusUpdating ? setPendingAction(null) : null)}
+        onConfirm={confirmAction}
       />
     </div>
   );

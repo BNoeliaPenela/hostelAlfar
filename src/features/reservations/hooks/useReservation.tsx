@@ -1,4 +1,5 @@
 ﻿import { useState, useEffect } from "react"
+import { REFRESH_MS, useAutoRefresh } from "@/hooks/useAutoRefresh"
 import type { reservation, GuestData } from "../types/reservations"
 import { 
   fetchReservations, 
@@ -51,7 +52,6 @@ export function useReservations() {
   const [loading, setLoading] = useState(false)
   const [loadingBeds, setLoadingBeds] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
-  const [editingReservation, setEditingReservation] = useState<reservation | null>(null)  // Guarda la reserva original
   const [snoozedUntil, setSnoozedUntil] = useState<Map<number, number>>(new Map())
   const [checkInWarning, setCheckInWarning] = useState<CheckInWarning | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
@@ -80,19 +80,26 @@ export function useReservations() {
     }
   }, [isNewReservationOpen])
 
-  // Recalcula listas cada 60s (sin abrir popups)
-  useEffect(() => {
-    const timer = setInterval(() => setReservations((prev) => [...prev]), 60000)
-    return () => clearInterval(timer)
-  }, [])
+  // Tiempo real: trae los cambios hechos por otros recepcionistas.
+  useAutoRefresh(() => loadReservations({ silent: true }), REFRESH_MS.reservations)
+
+  const datesComplete = Boolean(checkInDate && checkOutDate && checkInTime && checkOutTime)
 
   useEffect(() => {
-    if (checkInDate && checkOutDate && checkInTime && checkOutTime) {
+    if (datesComplete) {
       loadAvailableBeds()
     } else {
       setAvailableBeds([])
     }
   }, [checkInDate, checkOutDate, checkInTime, checkOutTime])
+
+  // Con el formulario abierto, la lista de camas libres se mantiene al día: si
+  // otro recepcionista toma una cama, desaparece de las opciones.
+  useAutoRefresh(
+    () => loadAvailableBeds({ silent: true }),
+    REFRESH_MS.availableBeds,
+    isNewReservationOpen && datesComplete,
+  )
 
   const loadReservations = async (options?: { silent?: boolean }) => {
     if (!options?.silent) setLoading(true)
@@ -255,51 +262,33 @@ export function useReservations() {
     return nowTs >= (started + 60 * 60 * 1000)
   })
 
-  const loadAvailableBeds = async () => {
+  const loadAvailableBeds = async (options?: { silent?: boolean }) => {
     if (!checkInDate || !checkOutDate || !checkInTime || !checkOutTime) return
-    
-    setLoadingBeds(true)
+
+    if (!options?.silent) setLoadingBeds(true)
     try {
       const ci = `${checkInDate} ${checkInTime}`
       const co = `${checkOutDate} ${checkOutTime}`
-      const beds = await fetchAvailableBeds(ci, co)
-      //setAvailableBeds(beds)
-      //cambio 12/10
-      // Si hay huéspedes con camas ya asignadas que ya no están disponibles, las limpiamos
-      // Si estamos editando, agregar las camas actuales de la reserva
-      const availableBedsWithCurrent = [...beds]
-      if (isEditMode && editingReservation) {
-        const currentBeds = editingReservation.guestDetails
-          .map(g => g.bedNumber)
-          .filter((bed): bed is number => bed !== null)
-        
-        // Agregar camas actuales que no estén ya en disponibles
-        currentBeds.forEach(bed => {
-          if (!availableBedsWithCurrent.includes(bed)) {
-            availableBedsWithCurrent.push(bed)
-          }
-        })
-        
-        // Ordenar
-        availableBedsWithCurrent.sort((a, b) => a - b)
+      // Al editar, el backend excluye la propia reserva: sus camas aparecen como disponibles.
+      const beds = await fetchAvailableBeds(ci, co, isEditMode ? editingReservationId : null)
+      setAvailableBeds(beds)
+
+      // Si otra reserva tomó una cama que este formulario tenía elegida, se quita y se avisa.
+      const taken = guests
+        .map((g) => g.bedNumber)
+        .filter((n): n is number => n != null && !beds.includes(n))
+      if (taken.length > 0) {
+        setGuests((prev) =>
+          prev.map((g) => (g.bedNumber != null && !beds.includes(g.bedNumber) ? { ...g, bedNumber: null } : g)),
+        )
+        const label = taken.length === 1 ? `La cama ${taken[0]} ya no está disponible` : `Las camas ${taken.join(", ")} ya no están disponibles`
+        setFormError(`${label} para estas fechas (otra reserva la tomó o se cruzan las fechas). Elegí otra.`)
       }
-      setAvailableBeds(availableBedsWithCurrent)
-      
-      if (!isEditMode) {
-        const updatedGuests = guests.map(guest => {
-        if (guest.bedNumber && !availableBedsWithCurrent.includes(guest.bedNumber)) {
-          return { ...guest, bedNumber: null }
-        }
-        return guest
-        })
-        setGuests(updatedGuests)}
-      
     } catch (error) {
       console.error("Error cargando camas disponibles:", error)
     } finally {
-      setLoadingBeds(false)
+      if (!options?.silent) setLoadingBeds(false)
     }
-    
   }
 
   const handleGuestCountChange = (count: string) => {
@@ -397,6 +386,8 @@ export function useReservations() {
     } catch (error) {
       console.error("Error creando reserva:", error)
       handleFormSubmitError(error, "No se pudo crear la reserva. Intenta nuevamente.")
+      // Si fue por una cama tomada por otro recepcionista, actualizar las opciones ya.
+      void loadAvailableBeds({ silent: true })
     } finally {
       setLoading(false)
       setIsSaving(false)
@@ -435,6 +426,8 @@ export function useReservations() {
     } catch (error) {
       console.error('Error actualizando reserva:', error)
       handleFormSubmitError(error, "No se pudo actualizar la reserva. Intenta nuevamente.")
+      // Si fue por una cama tomada por otro recepcionista, actualizar las opciones ya.
+      void loadAvailableBeds({ silent: true })
     } finally {
       setLoading(false)
       setIsSaving(false)
@@ -459,7 +452,6 @@ export function useReservations() {
   const openEditReservation = (reservation: reservation) => {
     setIsEditMode(true)
     setEditingReservationId(reservation.id)
-    setEditingReservation(reservation)
     setFieldErrors({})
     setFormError("")
     setCheckInDate(reservation.checkIn.toISOString().split('T')[0])

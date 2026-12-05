@@ -235,11 +235,12 @@ export async function fetchActiveReservations(): Promise<reservation[]> {
   }
 }
 
-export async function fetchAvailableBeds(checkIn: string, checkOut: string): Promise<number[]> {
+export async function fetchAvailableBeds(checkIn: string, checkOut: string, excludeReservationId?: number | null): Promise<number[]> {
   try {
-    const { data } = await apiClient.get<CamasDisponiblesResponse>(`/camas/disponibles/`, {
-      params: { check_in: checkIn, check_out: checkOut },
-    })
+    // Al editar, se excluye la propia reserva para que sus camas figuren como disponibles.
+    const params: Record<string, string | number> = { check_in: checkIn, check_out: checkOut }
+    if (excludeReservationId) params.excluir_reserva = excludeReservationId
+    const { data } = await apiClient.get<CamasDisponiblesResponse>(`/camas/disponibles/`, { params })
     // Aceptar varios formatos de respuesta: lista de objetos {numero} o { availableBeds: [] }
     if (Array.isArray(data)) {
       // Caso 1: [ { numero: 4 }, { numero: 5 } ]
@@ -547,15 +548,6 @@ export async function fetchReservationsRaw(): Promise<ReservaApi[]> {
   return (Array.isArray(data) ? data : []) as ReservaApi[]
 }
 
-// Fuerza recálculo de estados de reservas/camas en backend
-export async function refreshReservationStates(): Promise<void> {
-  try {
-    await apiClient.get(`/reservas/actualizar_estados/`)
-  } catch (e) {
-    // no bloquear flujo por este recálculo
-    console.warn('No se pudo actualizar estados:', e)
-  }
-}
 
 // Verificar si se puede extender una reserva hasta newCheckOut manteniendo las mismas camas
 export async function checkExtensionAvailability(res: reservation, newCheckOut: Date): Promise<{ ok: boolean; unavailableBeds: number[]; alternatives: number[] }> {

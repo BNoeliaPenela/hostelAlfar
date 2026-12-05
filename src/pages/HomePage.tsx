@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import Sidebar from "@/components/layout/Sidebar";
+import { NAV_ITEMS } from "@/components/layout/navItems";
 import { AppHeader } from "@/components/layout/AppHeader";
 
 export default function HomePage() {
@@ -12,10 +13,14 @@ export default function HomePage() {
     setIsSidebarOpen(false);
   }, [location.pathname]);
 
+  // El título sale de la sección actual; /home a secas muestra Camas.
+  const actual = NAV_ITEMS.find((item) => location.pathname.startsWith(item.to));
+  const title = actual?.label ?? "Camas";
+
   return (
-    <div className="min-h-screen flex bg-gray-50">
+    <div className="flex min-h-screen bg-background">
       {/* Sidebar escritorio */}
-      <div className="hidden lg:block lg:w-64 lg:min-h-screen lg:border-r lg:border-gray-200">
+      <div className="hidden lg:sticky lg:top-0 lg:block lg:h-screen lg:w-64 lg:shrink-0">
         <Sidebar />
       </div>
 
@@ -26,9 +31,9 @@ export default function HomePage() {
         }`}
         aria-hidden={!isSidebarOpen}
       >
-        <div className="absolute inset-0 bg-black/40" onClick={() => setIsSidebarOpen(false)} />
+        <div className="absolute inset-0 bg-ocean-950/60 backdrop-blur-sm" onClick={() => setIsSidebarOpen(false)} />
         <div
-          className={`absolute left-0 top-0 bottom-0 w-72 max-w-[80%] bg-white shadow-xl border-r border-gray-200 transform transition-transform duration-200 ${
+          className={`absolute bottom-0 left-0 top-0 w-72 max-w-[80%] shadow-2xl transform transition-transform duration-200 ${
             isSidebarOpen ? "translate-x-0" : "-translate-x-full"
           }`}
         >
@@ -37,11 +42,15 @@ export default function HomePage() {
       </div>
 
       {/* Contenido principal */}
-      <main className="flex-1 p-4 sm:p-6 overflow-auto">
-        <AppHeader title="Panel Principal" onMenuClick={() => setIsSidebarOpen(true)} />
-        <section className="card p-4 sm:p-6 min-h-[500px]">
-          <Outlet />
-        </section>
+      <main className="relative min-w-0 flex-1 overflow-auto p-4 sm:p-6 lg:p-8">
+        {/* Franja de color detrás del encabezado */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-56 bg-gradient-to-br from-cyan-100/70 via-sand to-orange-100/60" />
+        <div className="relative">
+          <AppHeader title={title} onMenuClick={() => setIsSidebarOpen(true)} />
+          <section className="card min-h-[500px] p-4 sm:p-6">
+            <Outlet />
+          </section>
+        </div>
       </main>
     </div>
   );
