@@ -445,16 +445,26 @@ export function useReservations() {
     }
   }
 
-  const openEditReservation = (reservation: reservation) => {
+  const openEditReservation = async (base: reservation) => {
+    // La lista no trae DNI/teléfono/dirección: se pide la reserva completa antes de editar.
+    let reservation = base
+    try {
+      reservation = await fetchReservationById(base.id)
+    } catch (error) {
+      console.warn("No se pudo cargar el detalle de la reserva; se edita con los datos de la lista", error)
+    }
+    // Fecha local (toISOString la pasaría a UTC y podría correrla un día).
+    const fechaLocal = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
     setIsEditMode(true)
     setEditingReservationId(reservation.id)
     setFieldErrors({})
     setFormError("")
-    setCheckInDate(reservation.checkIn.toISOString().split('T')[0])
-    setCheckOutDate(reservation.checkOut.toISOString().split('T')[0])
+    setCheckInDate(fechaLocal(reservation.checkIn))
+    setCheckOutDate(fechaLocal(reservation.checkOut))
     setCheckInTime(reservation.checkIn.toTimeString().slice(0, 5))
     setCheckOutTime(reservation.checkOut.toTimeString().slice(0, 5))
-    setGuestCount(reservation.guests)
+    setGuestCount(reservation.guestDetails.length || reservation.guests)
     setGuests(reservation.guestDetails)
     setIsNewReservationOpen(true)
   }

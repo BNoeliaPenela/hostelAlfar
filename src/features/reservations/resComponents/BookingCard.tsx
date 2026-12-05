@@ -4,6 +4,7 @@ import { Card, CardContent } from "../../../components/ui/Card"
 import { Button } from "../../../components/ui/Button"
 import { ResDetailsModal } from "./ResDetailsModal"
 import { ConfirmModal } from "./ConfirmModal"
+import { CalendarPlus, Pencil } from "lucide-react"
 
 type BookingCardOperativeProps = {
   reservation: reservation
@@ -11,6 +12,8 @@ type BookingCardOperativeProps = {
   onCancel: (id: number) => void | Promise<void>
   onCheckIn: (id: number) => Promise<void>
   onCheckOut: (id: number) => Promise<void>
+  onEdit?: (reservation: reservation) => void
+  onExtend?: (reservation: reservation) => void
   readOnly?: false
 }
 
@@ -21,6 +24,8 @@ type BookingCardReadOnlyProps = {
   onCancel?: undefined
   onCheckIn?: undefined
   onCheckOut?: undefined
+  onEdit?: undefined
+  onExtend?: undefined
 }
 
 export type BookingCardProps = BookingCardOperativeProps | BookingCardReadOnlyProps
@@ -71,7 +76,7 @@ function getBadgeStyles(status: BookingUiStatus) {
   }
 }
 
-export function BookingCard({ reservation, formatDate, onCancel, onCheckIn, onCheckOut, readOnly = false }: BookingCardProps) {
+export function BookingCard({ reservation, formatDate, onCancel, onCheckIn, onCheckOut, onEdit, onExtend, readOnly = false }: BookingCardProps) {
   const uiStatus = useMemo(() => getUiStatus(reservation), [reservation])
   const guestName = useMemo(() => getGuestNamesDisplay(reservation), [reservation])
   const bedLabel = useMemo(() => getBedLabel(reservation), [reservation])
@@ -238,6 +243,20 @@ export function BookingCard({ reservation, formatDate, onCancel, onCheckIn, onCh
             {(uiStatus === "Completada" || uiStatus === "Cancelada") && (
               <Button variant="outline" onClick={() => setIsDetailsOpen(true)}>
                 Ver Detalles
+              </Button>
+            )}
+
+            {/* Editar solo antes del check-in; extender mientras la reserva siga vigente */}
+            {!readOnly && onEdit && (uiStatus === "Pendiente" || uiStatus === "Confirmada") && (
+              <Button variant="ghost" size="sm" onClick={() => onEdit(reservation)} title="Editar fechas, camas o huéspedes">
+                <Pencil className="mr-1 h-4 w-4" />
+                Editar
+              </Button>
+            )}
+            {!readOnly && onExtend && uiStatus !== "Completada" && uiStatus !== "Cancelada" && (
+              <Button variant="ghost" size="sm" onClick={() => onExtend(reservation)} title="Extender la estadía">
+                <CalendarPlus className="mr-1 h-4 w-4" />
+                Extender
               </Button>
             )}
           </div>

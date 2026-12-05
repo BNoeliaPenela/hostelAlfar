@@ -9,6 +9,7 @@ import { useReservations } from "./hooks/useReservation"
 import { fetchReservations } from "./services/reservationService"
 import { ReservationForm } from "./resComponents/ReservationForm"
 import { BookingCard } from "./resComponents/BookingCard"
+import { ExtendStayModal } from "./resComponents/ExtendStayModal"
 
 type StatusFilter = "todas" | "activas" | "pendientes" | "completadas" | "canceladas"
 
@@ -66,7 +67,10 @@ export function BookingManagementPage() {
     fieldErrors,
     formError,
     clearFieldError,
+    openEditReservation,
+    extendReservationStay,
   } = useReservations()
+  const [extendTarget, setExtendTarget] = useState<reservation | null>(null)
 
   const formatDate = (date: Date) =>
     date.toLocaleDateString("es-ES", {
@@ -76,7 +80,11 @@ export function BookingManagementPage() {
     })
 
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("todas")
-  const [fromDate, setFromDate] = useState("")
+  // Por defecto: desde hace 30 días y sin límite hacia adelante, para que las reservas futuras se vean.
+  const [fromDate, setFromDate] = useState(() => {
+    const now = new Date()
+    return toDateInput(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 30))
+  })
   const [toDate, setToDate] = useState("")
   const [query, setQuery] = useState("")
   const [limit, setLimit] = useState(60)
@@ -125,14 +133,6 @@ export function BookingManagementPage() {
     }
   }, [allLoaded])
 
-  useEffect(() => {
-    if (!fromDate && !toDate) {
-      const now = new Date()
-      const from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 30)
-      setFromDate(toDateInput(from))
-      setToDate(toDateInput(now))
-    }
-  }, [fromDate, toDate])
 
   const baseList = useMemo(() => {
     if (needsAll && allLoaded) return allReservations
@@ -348,6 +348,8 @@ export function BookingManagementPage() {
                 onCancel={removeReservation}
                 onCheckIn={handleCheckIn}
                 onCheckOut={handleCheckOut}
+                onEdit={(res) => void openEditReservation(res)}
+                onExtend={setExtendTarget}
               />
             )
           })}
@@ -361,6 +363,13 @@ export function BookingManagementPage() {
           </Button>
         </div>
       )}
+
+      <ExtendStayModal
+        open={extendTarget !== null}
+        onClose={() => setExtendTarget(null)}
+        reservation={extendTarget}
+        onSuccess={extendReservationStay}
+      />
 
       <ReservationForm
         isOpen={isNewReservationOpen}

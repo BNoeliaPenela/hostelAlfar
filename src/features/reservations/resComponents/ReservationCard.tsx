@@ -37,6 +37,8 @@ export function ReservationCard(props: ReservationCardProps) {
       onCancel={props.onDelete}
       onCheckIn={props.onCheckIn}
       onCheckOut={props.onCheckOut}
+      onEdit={props.onEdit}
+      onExtend={props.onExtend}
     />
   )
 }
