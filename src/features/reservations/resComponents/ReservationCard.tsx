@@ -25,15 +25,18 @@ type ReservationCardReadOnlyProps = {
 
 type ReservationCardProps = ReservationCardOperativeProps | ReservationCardReadOnlyProps
 
-export function ReservationCard({ reservation, formatDate, onDelete, onCheckIn, onCheckOut, readOnly = false }: ReservationCardProps) {
+export function ReservationCard(props: ReservationCardProps) {
+  const { reservation, formatDate } = props
+  if (props.readOnly) {
+    return <BookingCard reservation={reservation} formatDate={formatDate} readOnly />
+  }
   return (
     <BookingCard
       reservation={reservation}
       formatDate={formatDate}
-      readOnly={readOnly as any}
-      onCancel={onDelete as any}
-      onCheckIn={onCheckIn as any}
-      onCheckOut={onCheckOut as any}
+      onCancel={props.onDelete}
+      onCheckIn={props.onCheckIn}
+      onCheckOut={props.onCheckOut}
     />
   )
 }

@@ -7,6 +7,7 @@ export interface reservation {
   guestDetails: GuestData[]
   realCheckInDateTime?: Date | null  // Fecha/hora real del check-in
   realCheckOutDateTime?: Date | null  // Fecha/hora real del check-out
+  notas?: string
 }
 export interface GuestData {
   name: string

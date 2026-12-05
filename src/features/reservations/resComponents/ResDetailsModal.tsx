@@ -193,13 +193,13 @@ export function ResDetailsModal({
                     </div>
                   )}
 
-                  {(guest as any).direccion && (
+                  {guest.direccion && (
                     <div className="space-y-1">
                       <p className="text-xs text-gray-500 uppercase font-medium flex items-center gap-1">
                         <Home className="h-3 w-3" />
                         Dirección
                       </p>
-                      <p className="text-sm text-gray-700">{(guest as any).direccion}</p>
+                      <p className="text-sm text-gray-700">{guest.direccion}</p>
                     </div>
                   )}
 

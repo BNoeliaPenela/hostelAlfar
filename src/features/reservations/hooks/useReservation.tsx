@@ -14,6 +14,7 @@ import {
   noShowReservation,
   extendStayRequest,
 } from "../services/reservationService"
+import { datosDeError, mensajeDeError, textoDeCampo } from "@/lib/apiError"
 
 
 type CheckInWarning = {
@@ -91,6 +92,9 @@ export function useReservations() {
     } else {
       setAvailableBeds([])
     }
+    // Solo debe recargar al cambiar las fechas: loadAvailableBeds es una función nueva en cada
+    // render (y depende de los huéspedes), así que incluirla dispararía pedidos de más.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checkInDate, checkOutDate, checkInTime, checkOutTime])
 
   // Con el formulario abierto, la lista de camas libres se mantiene al día: si
@@ -109,8 +113,7 @@ export function useReservations() {
       setReservations(data)
     } catch (error) {
       console.error("Error cargando reservas:", error)
-      const anyErr: any = error as any
-      const msg = anyErr?.response?.data?.detail || anyErr?.message || "No se pudieron cargar las reservas activas."
+      const msg = mensajeDeError(error, "No se pudieron cargar las reservas activas.", ["detail"])
       setListError(msg)
     } finally {
       if (!options?.silent) setLoading(false)
@@ -128,16 +131,12 @@ export function useReservations() {
     })
   }
 
-  const normalizeBackendErrors = (data: any) => {
+  const normalizeBackendErrors = (data: unknown) => {
     const errors: Record<string, string> = {}
     let general = ""
     if (data && typeof data === "object") {
       Object.entries(data).forEach(([key, value]) => {
-        const text = Array.isArray(value)
-          ? value.filter(Boolean).join(" / ")
-          : typeof value === "string"
-          ? value
-          : ""
+        const text = textoDeCampo(value)
         if (!text) return
         if (key === "detail" || key === "non_field_errors") {
           general = general ? `${general} / ${text}` : text
@@ -149,9 +148,8 @@ export function useReservations() {
     return { errors, general }
   }
 
-  const handleFormSubmitError = (error: any, fallbackMessage: string) => {
-    const status = error?.response?.status
-    const data = error?.response?.data
+  const handleFormSubmitError = (error: unknown, fallbackMessage: string) => {
+    const { status, data } = datosDeError(error)
     if (status === 400 && data) {
       const { errors, general } = normalizeBackendErrors(data)
       setFieldErrors(errors)
@@ -164,8 +162,7 @@ export function useReservations() {
       }
       return
     }
-    const message = error?.message || fallbackMessage
-    setFormError(message)
+    setFormError(mensajeDeError(error, fallbackMessage, []))
   }
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -217,7 +214,7 @@ export function useReservations() {
       if (!digitsCount(guest.telefono, 7)) {
         addError(guestFieldKey(index, "telefono"), "Teléfono inválido (mín. 7 dígitos)")
       }
-      if (!(guest as any).direccion?.trim()) {
+      if (!guest.direccion?.trim()) {
         addError(guestFieldKey(index, "direccion"), "Dirección requerida")
       }
       const email = guest.email?.trim()
@@ -315,7 +312,7 @@ export function useReservations() {
     setGuests(newGuests)
   }
 
-  const updateGuest = (index: number, field: keyof GuestData, value: any) => {
+  const updateGuest = <K extends keyof GuestData>(index: number, field: K, value: GuestData[K]) => {
     const updatedGuests = [...guests]
     updatedGuests[index] = { ...updatedGuests[index], [field]: value }
     setGuests(updatedGuests)
@@ -476,13 +473,7 @@ export function useReservations() {
       try {
         reservation = await fetchReservationById(id)
       } catch (error) {
-        const anyErr: any = error as any
-        const msg =
-          anyErr?.response?.data?.detail ||
-          anyErr?.response?.data?.error ||
-          anyErr?.response?.data?.message ||
-          anyErr?.message ||
-          "No se pudo cargar la reserva para hacer check-in."
+        const msg = mensajeDeError(error, "No se pudo cargar la reserva para hacer check-in.")
         throw new Error(msg)
       }
     }
@@ -512,13 +503,7 @@ export function useReservations() {
       }
     } catch (error) {
       console.error("Error en check-in:", error)
-      const anyErr: any = error as any
-      const msg =
-        anyErr?.response?.data?.detail ||
-        anyErr?.response?.data?.error ||
-        anyErr?.response?.data?.message ||
-        anyErr?.message ||
-        "Error al realizar check-in"
+      const msg = mensajeDeError(error, "Error al realizar check-in")
       throw new Error(msg)
     }
   }
@@ -599,13 +584,7 @@ export function useReservations() {
           return
         }
       } catch { /* si no se puede recargar, se muestra el error original */ }
-      const anyErr: any = error as any
-      const msg =
-        anyErr?.response?.data?.detail ||
-        anyErr?.response?.data?.error ||
-        anyErr?.response?.data?.message ||
-        anyErr?.message ||
-        "Error al realizar check-out"
+      const msg = mensajeDeError(error, "Error al realizar check-out")
       throw new Error(msg)
     }
   }
@@ -620,16 +599,8 @@ export function useReservations() {
       window.dispatchEvent(new Event('beds:reload'))
       return { ok: true }
     } catch (error) {
-      console.error("Error extendiendo estad?a:", error)
-      const err = error as any
-      const data = err?.response?.data
-      const message =
-        data?.detail ||
-        data?.nuevo_check_out ||
-        data?.check_out ||
-        data?.error ||
-        err?.message ||
-        "No se pudo extender la estad?a"
+      console.error("Error extendiendo estadía:", error)
+      const message = mensajeDeError(error, "No se pudo extender la estadía", ["detail", "nuevo_check_out", "check_out", "error"])
       return { ok: false, message }
     }
   }

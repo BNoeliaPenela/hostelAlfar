@@ -99,7 +99,7 @@ export function BookingCard({ reservation, formatDate, onCancel, onCheckIn, onCh
       setIsCheckInConfirmOpen(false)
     } catch (error) {
       const msg =
-        (error as any)?.message ||
+        (error instanceof Error ? error.message : null) ||
         (typeof error === "string" ? error : null) ||
         "No se pudo realizar la acción. Intenta nuevamente."
       setCheckInError(msg)
@@ -118,7 +118,7 @@ export function BookingCard({ reservation, formatDate, onCancel, onCheckIn, onCh
       setIsCheckOutConfirmOpen(false)
     } catch (error) {
       const msg =
-        (error as any)?.message ||
+        (error instanceof Error ? error.message : null) ||
         (typeof error === "string" ? error : null) ||
         "No se pudo realizar la acción. Intenta nuevamente."
       setCheckOutError(msg)
@@ -155,7 +155,7 @@ export function BookingCard({ reservation, formatDate, onCancel, onCheckIn, onCh
       setIsCancelConfirmOpen(false)
     } catch (error) {
       const msg =
-        (error as any)?.message ||
+        (error instanceof Error ? error.message : null) ||
         (typeof error === "string" ? error : null) ||
         "No se pudo cancelar la reserva. Intenta nuevamente."
       setCancelError(msg)

@@ -26,7 +26,8 @@ const normalize = (s: string) =>
 export function ReservationsHistoryView({ reservations, loading, error, formatDate, onRefresh }: ReservationsHistoryViewProps) {
   const [fromDate, setFromDate] = useState("")
   const [toDate, setToDate] = useState("")
-  const [status, setStatus] = useState<"historial" | reservation["status"] | "todas">("historial")
+  type FiltroHistorial = "historial" | reservation["status"] | "todas"
+  const [status, setStatus] = useState<FiltroHistorial>("historial")
   const [query, setQuery] = useState("")
   const [limit, setLimit] = useState(200)
 
@@ -94,7 +95,7 @@ export function ReservationsHistoryView({ reservations, loading, error, formatDa
             <select
               className="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
               value={status}
-              onChange={(e) => setStatus(e.target.value as any)}
+              onChange={(e) => setStatus(e.target.value as FiltroHistorial)}
             >
               <option value="historial">Historial (completadas/canceladas)</option>
               <option value="todas">Todas</option>

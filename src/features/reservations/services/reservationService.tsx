@@ -19,7 +19,31 @@ export type ReservaApi = {
   status?: string
 }
 type CamasDisponiblesItem = { numero: number }
-type CamasDisponiblesResponse = CamasDisponiblesItem[] | { results: CamasDisponiblesItem[] } | { availableBeds: number[] }
+type CamasDisponiblesAgrupadas = { camas_disponibles: CamasDisponiblesItem[] }
+type CamasDisponiblesResponse =
+  | CamasDisponiblesItem[]
+  | CamasDisponiblesAgrupadas[]
+  | CamasDisponiblesAgrupadas
+  | { results: CamasDisponiblesItem[] }
+  | { availableBeds: number[] }
+type ClientePayload = { nombre?: string; apellido?: string; telefono?: string; patente?: string | null; direccion?: string }
+type ReservaPayload = {
+  cliente: number
+  huespedes: number[]
+  camas: { cliente: number; cama: number }[]
+  check_in: string
+  check_out: string
+  senia?: string
+  notas?: string
+}
+
+// Devuelve los números de cama de una lista de objetos { numero }, ignorando lo que no sea número.
+function numerosDeCamas(lista: unknown): number[] {
+  if (!Array.isArray(lista)) return []
+  return lista
+    .map((b) => (b && typeof b === 'object' ? (b as { numero?: unknown }).numero : undefined))
+    .filter((n): n is number => typeof n === 'number')
+}
 
 // Cache para mapear numero de cama -> id de cama
 let bedNumberToId: Map<number, number> | null = null
@@ -43,8 +67,8 @@ function cleanPhone(phone: string): string {
 
 async function findOrCreateClient(guest: GuestData): Promise<number> {
   const documento = cleanDoc(guest.dni)
-  const direccion = ((guest as any).direccion || "").trim()
-  const telefono = cleanPhone((guest as any).telefono || "")
+  const direccion = (guest.direccion || "").trim()
+  const telefono = cleanPhone(guest.telefono || "")
   const basePayload = {
     nombre: guest.name || "N/A",
     apellido: guest.lastName || "N/A",
@@ -61,7 +85,7 @@ async function findOrCreateClient(guest: GuestData): Promise<number> {
     // Buscar coincidencia exacta por documento si est? disponible
     const found = list.find((c) => (c.documento || "").replace(/\D/g, "") === documento.replace(/\D/g, ""))
     if (found?.id) {
-      const updates: Record<string, any> = {}
+      const updates: ClientePayload = {}
       if (basePayload.nombre && basePayload.nombre !== "N/A") updates.nombre = basePayload.nombre
       if (basePayload.apellido && basePayload.apellido !== "N/A") updates.apellido = basePayload.apellido
       if (telefono) updates.telefono = telefono
@@ -244,15 +268,11 @@ export async function fetchAvailableBeds(checkIn: string, checkOut: string, excl
     // Aceptar varios formatos de respuesta: lista de objetos {numero} o { availableBeds: [] }
     if (Array.isArray(data)) {
       // Caso 1: [ { numero: 4 }, { numero: 5 } ]
-      const direct = data.map((b) => (b as CamasDisponiblesItem).numero).filter((n): n is number => typeof n === 'number')
+      const direct = numerosDeCamas(data)
       if (direct.length > 0) return direct
       // Caso 2: [ { camas_disponibles: [{ id, numero, ... }, ...] } ]
-      const first: any = data[0]
-      if (first && Array.isArray(first.camas_disponibles)) {
-        return first.camas_disponibles
-          .map((b: any) => b.numero)
-          .filter((n: any): n is number => typeof n === 'number')
-      }
+      const first = data[0] as Partial<CamasDisponiblesAgrupadas> | undefined
+      return numerosDeCamas(first?.camas_disponibles)
     }
     if ('results' in data && Array.isArray((data as { results: CamasDisponiblesItem[] }).results)) {
       return (data as { results: CamasDisponiblesItem[] }).results.map(b => b.numero).filter((n): n is number => typeof n === 'number')
@@ -261,11 +281,8 @@ export async function fetchAvailableBeds(checkIn: string, checkOut: string, excl
       return (data as { availableBeds: number[] }).availableBeds
     }
     // Caso 3: { camas_disponibles: [{ numero, ... }] }
-    const anyData = data as any
-    if (anyData && Array.isArray(anyData.camas_disponibles)) {
-      return anyData.camas_disponibles
-        .map((b: any) => b.numero)
-        .filter((n: any): n is number => typeof n === 'number')
+    if ('camas_disponibles' in data) {
+      return numerosDeCamas(data.camas_disponibles)
     }
     return []
   } catch (error) {
@@ -297,7 +314,7 @@ export async function createReservation(formData: Omit<reservation, 'id'> & { se
   const dateErr = validateStayWindow(ci, co)
   if (dateErr) throw new Error(dateErr)
 
-  const payload: Record<string, any> = {
+  const payload: ReservaPayload = {
     cliente: titularId,
     huespedes: otherIds,
     camas,
@@ -310,9 +327,9 @@ export async function createReservation(formData: Omit<reservation, 'id'> & { se
   }
   if (formData.notas && formData.notas.trim() !== '') payload.notas = formData.notas
 
-  let data: any
+  let data: ReservaApi
   try {
-    const resp = await apiClient.post(`/reservas/`, payload)
+    const resp = await apiClient.post<ReservaApi>(`/reservas/`, payload)
     data = resp.data
   } catch (err) {
     console.error("Error creando reserva:", err)
@@ -357,7 +374,7 @@ export async function updateReservation(id: number, reservation: reservation): P
       return { cliente: clienteId, cama: camaId }
     }))
 
-    const payload: Record<string, any> = {
+    const payload: ReservaPayload = {
       cliente: titularId,
       huespedes: otherIds,
       camas,
@@ -365,7 +382,7 @@ export async function updateReservation(id: number, reservation: reservation): P
       check_out: formatToBackend(reservation.checkOut),
     }
     // Solo enviar notas si existen en la reserva (evitar hardcodear)
-    const notas = (reservation as any).notas as string | undefined
+    const notas = reservation.notas
     if (notas && notas.trim() !== '') payload.notas = notas
 
     // Validar fechas locales
@@ -444,8 +461,8 @@ export async function fetchReservationById(id: number): Promise<reservation> {
       const idx = byName.get(key)
       const apply = (i: number) => {
         guestDetails[i].dni = titular.documento || guestDetails[i].dni
-        ;(guestDetails[i] as any).telefono = titular.telefono || (guestDetails[i] as any).telefono
-        ;(guestDetails[i] as any).direccion = titular.direccion || (guestDetails[i] as any).direccion
+        guestDetails[i].telefono = titular.telefono || guestDetails[i].telefono
+        guestDetails[i].direccion = titular.direccion || guestDetails[i].direccion
         guestDetails[i].license = (titular.patente || '') as string
       }
       if (typeof idx === 'number') apply(idx)
@@ -457,7 +474,7 @@ export async function fetchReservationById(id: number): Promise<reservation> {
           dni: titular.documento || "",
           email: "",
           telefono: titular.telefono || "",
-          direccion: (titular as any).direccion || "",
+          direccion: titular.direccion || "",
           origin: "",
           license: (titular.patente || '') as string,
           notes: "",
@@ -473,10 +490,10 @@ export async function fetchReservationById(id: number): Promise<reservation> {
       const details = await Promise.all(
         hues.map(async (h) => {
           try {
-            const resp = await apiClient.get<any>(`/clientes/${h.id}/`)
-            return { h, c: resp.data }
+            const resp = await apiClient.get<PersonaDetalle>(`/clientes/${h.id}/`)
+            return { h, c: resp.data as PersonaDetalle | null }
           } catch {
-            return { h, c: null as any }
+            return { h, c: null }
           }
         })
       )
@@ -486,8 +503,8 @@ export async function fetchReservationById(id: number): Promise<reservation> {
         if (typeof idx === 'number') {
           if (c) {
             guestDetails[idx].dni = c.documento || guestDetails[idx].dni
-            ;(guestDetails[idx] as any).telefono = c.telefono || (guestDetails[idx] as any).telefono
-            ;(guestDetails[idx] as any).direccion = c.direccion || (guestDetails[idx] as any).direccion
+            guestDetails[idx].telefono = c.telefono || guestDetails[idx].telefono
+            guestDetails[idx].direccion = c.direccion || guestDetails[idx].direccion
             guestDetails[idx].license = c.patente || guestDetails[idx].license
           }
         }

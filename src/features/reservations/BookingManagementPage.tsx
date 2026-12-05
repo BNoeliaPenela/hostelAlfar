@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
+import { mensajeDeError } from "@/lib/apiError"
 import { AlertTriangle, Plus } from "lucide-react"
 import { REFRESH_MS, useAutoRefresh } from "@/hooks/useAutoRefresh"
 import { Button } from "../../components/ui/Button"
@@ -95,8 +96,7 @@ export function BookingManagementPage() {
       setAllLoaded(true)
       setAllError(null)
     } catch (error) {
-      const anyErr: any = error as any
-      const msg = anyErr?.response?.data?.detail || anyErr?.message || "No se pudo cargar la lista de reservas."
+      const msg = mensajeDeError(error, "No se pudo cargar la lista de reservas.", ["detail"])
       setAllError(msg)
     } finally {
       if (!options?.silent) setAllLoading(false)

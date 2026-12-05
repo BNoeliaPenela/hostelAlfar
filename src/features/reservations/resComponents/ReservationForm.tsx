@@ -41,7 +41,7 @@ interface ReservationFormProps {
   guestCount: number
   handleGuestCountChange: (count: string) => void
   guests: GuestData[]
-  updateGuest: (index: number, field: keyof GuestData, value: any) => void
+  updateGuest: <K extends keyof GuestData>(index: number, field: K, value: GuestData[K]) => void
   availableBeds: number[]
   getAvailableBedsForGuest: (guestIndex: number) => number[]
   loadingBeds: boolean
@@ -88,7 +88,7 @@ export function ReservationForm({
   const isFormValid = () => {
     const timesOk = Boolean(checkInDate && checkOutDate && checkInTime && checkOutTime)
     const bedsOk = guests.every(g => g.bedNumber !== null) && assignedBedsCount === guestCount
-    const guestsOk = guests.every(g => g.name && g.lastName && g.dni && dniOk(g.dni) && phoneOk(g.telefono) && (g as any).direccion)
+    const guestsOk = guests.every(g => g.name && g.lastName && g.dni && dniOk(g.dni) && phoneOk(g.telefono) && g.direccion)
     return timesOk && bedsOk && guestsOk
   }
   const assignedBedsCount = guests.filter(g => g.bedNumber !== null).length
@@ -433,7 +433,7 @@ export function ReservationForm({
                   <Label>Direccion</Label>
                   <Input
                     name="direccion"
-                    value={(guest as any).direccion || ""}
+                    value={guest.direccion || ""}
                     onChange={(e) => {
                       clearErrorFor(guestFieldKey(index, "direccion"), "direccion")
                       updateGuest(index, "direccion", e.target.value)
