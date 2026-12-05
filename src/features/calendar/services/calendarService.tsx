@@ -1,13 +1,14 @@
 // src/features/calendar/services/calendarService.ts
-import { eachDayOfInterval, format, parseISO } from "date-fns";
+import { addDays, eachDayOfInterval, format, isBefore, parseISO, startOfDay } from "date-fns";
 import apiClient from "../../../lib/apiClient";
 
+// Lo que usa el calendario de cada reserva del backend
 export interface Reservation {
   id: number;
-  cliente_nombre: string;
-  cama: number;
+  estado?: string | null;
   check_in: string; // formato "YYYY-MM-DD HH:MM"
   check_out: string;
+  camas_detalle?: { cama_numero: number; cliente_nombre: string }[];
 }
 
 export interface DayData {
@@ -28,39 +29,39 @@ export const calendarService = {
     return res.data;
   },
 
-  // Convierte reservas en un mapa de días -> ocupación + reservas
+  // Convierte reservas en un mapa de días -> camas ocupadas + detalle.
+  // Cuenta camas (no reservas), ignora canceladas y no-shows, y toma las noches
+  // de la estadía: el día del check-out no ocupa la cama (salvo estadías del mismo día).
   mapReservationsByDay(reservations: Reservation[], totalBeds: number = 24): Record<string, DayData> {
     const map: Record<string, DayData> = {};
+    const anuladas = new Set(["CANCELADA", "NO_SHOW"]);
 
     reservations.forEach((r) => {
-      // Usamos date-fns para parsear las fechas
-      const checkInDate = parseISO(r.check_in.replace(" ", "T"));
-      const checkOutDate = parseISO(r.check_out.replace(" ", "T"));
+      if (anuladas.has((r.estado || "").toUpperCase())) return;
+      const camas = r.camas_detalle || [];
+      if (camas.length === 0) return;
 
-      // Generamos un array de días entre check-in y check-out (excluyendo el día de checkout)
-      const days = eachDayOfInterval({ start: checkInDate, end: checkOutDate });
+      const checkInDate = startOfDay(parseISO(r.check_in.replace(" ", "T")));
+      const checkOutDate = startOfDay(parseISO(r.check_out.replace(" ", "T")));
+      const ultimaNoche = addDays(checkOutDate, -1);
+      const days = eachDayOfInterval({
+        start: checkInDate,
+        end: isBefore(ultimaNoche, checkInDate) ? checkInDate : ultimaNoche,
+      });
 
-      // Agregamos la reserva a cada uno de esos días
-      days.forEach(day => {
+      days.forEach((day) => {
         const dateKey = format(day, "yyyy-MM-dd");
-
-        // Si el día no existe en el mapa, lo inicializamos
         if (!map[dateKey]) {
-          map[dateKey] = {
-            date: dateKey,
-            occupied: 0,
-            total: totalBeds,
-            reservations: [],
-          };
+          map[dateKey] = { date: dateKey, occupied: 0, total: totalBeds, reservations: [] };
         }
-        
-        // Sumamos la ocupación y agregamos la reserva
-        map[dateKey].occupied += 1;
-        map[dateKey].reservations.push({
-          name: r.cliente_nombre,
-          bed: r.cama,
-          from: r.check_in,
-          to: r.check_out,
+        camas.forEach((c) => {
+          map[dateKey].occupied += 1;
+          map[dateKey].reservations.push({
+            name: c.cliente_nombre,
+            bed: c.cama_numero,
+            from: r.check_in,
+            to: r.check_out,
+          });
         });
       });
     });
