@@ -137,7 +137,7 @@ export default function ReportsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold text-gray-900">Reportes de ocupación</h2>
+        <p className="text-sm text-muted-foreground">Resumen de ocupación del hostel</p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">

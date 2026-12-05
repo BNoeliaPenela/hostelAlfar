@@ -378,9 +378,8 @@ export function useReservations() {
     try {
       await createReservation(newReservation)
       await loadReservations({ silent: true })
-      try { window.dispatchEvent(new Event('beds:reload')) } catch {}
-      try { window.dispatchEvent(new Event('reservations:futureReload')) } catch {}
-      try { window.dispatchEvent(new Event('reservations:futureReload')) } catch {}
+      window.dispatchEvent(new Event('beds:reload'))
+      window.dispatchEvent(new Event('reservations:futureReload'))
       resetForm()
       setIsNewReservationOpen(false)
     } catch (error) {
@@ -419,8 +418,8 @@ export function useReservations() {
     try {
       const updated = await updateReservation(editingReservationId, updatedReservation)
       setReservations(prev => prev.map(r => r.id === editingReservationId ? updated : r))
-      try { window.dispatchEvent(new Event('beds:reload')) } catch {}
-      try { window.dispatchEvent(new Event('reservations:futureReload')) } catch {}
+      window.dispatchEvent(new Event('beds:reload'))
+      window.dispatchEvent(new Event('reservations:futureReload'))
       resetForm()
       setIsNewReservationOpen(false)
     } catch (error) {
@@ -439,8 +438,8 @@ export function useReservations() {
     try {
       await deleteReservation(id)
       await loadReservations({ silent: true })
-      try { window.dispatchEvent(new Event('beds:reload')) } catch {}
-      try { window.dispatchEvent(new Event('reservations:futureReload')) } catch {}
+      window.dispatchEvent(new Event('beds:reload'))
+      window.dispatchEvent(new Event('reservations:futureReload'))
     } catch (error) {
       console.error("Error eliminando reserva:", error)
       setFormError("Error al eliminar la reserva")
@@ -506,8 +505,8 @@ export function useReservations() {
       await checkInReservation(id, new Date())
       await loadReservations({ silent: true })
       // Solicita refrescar estado de camas si la vista de camas está abierta
-      try { window.dispatchEvent(new Event('beds:reload')) } catch {}
-      try { window.dispatchEvent(new Event('reservations:futureReload')) } catch {}
+      window.dispatchEvent(new Event('beds:reload'))
+      window.dispatchEvent(new Event('reservations:futureReload'))
       if (earlyNotice) {
         setCheckInWarning(earlyNotice)
       }
@@ -530,7 +529,7 @@ export function useReservations() {
     try {
       await checkInReservation(id, new Date())
       await loadReservations({ silent: true })
-      try { window.dispatchEvent(new Event('beds:reload')) } catch {}
+      window.dispatchEvent(new Event('beds:reload'))
     } finally {
       setLoading(false)
     }
@@ -540,10 +539,10 @@ export function useReservations() {
     setLoading(true)
     try {
       for (const id of ids) {
-        try { await checkInReservation(id, new Date()) } catch {}
+        try { await checkInReservation(id, new Date()) } catch { /* si una falla, se sigue con las demás */ }
       }
       await loadReservations({ silent: true })
-      try { window.dispatchEvent(new Event('beds:reload')) } catch {}
+      window.dispatchEvent(new Event('beds:reload'))
     } finally {
       setLoading(false)
     }
@@ -554,7 +553,7 @@ export function useReservations() {
     try {
       await noShowReservation(id)
       await loadReservations({ silent: true })
-      try { window.dispatchEvent(new Event('beds:reload')) } catch {}
+      window.dispatchEvent(new Event('beds:reload'))
     } finally {
       setLoading(false)
     }
@@ -587,7 +586,7 @@ export function useReservations() {
       await checkOutReservation(id)
       await loadReservations({ silent: true })
       // Tras checkout, las camas quedan PARA_LIMPIAR -> refrescar listado de camas
-      try { window.dispatchEvent(new Event('beds:reload')) } catch {}
+      window.dispatchEvent(new Event('beds:reload'))
     } catch (error) {
       console.error("Error en check-out:", error)
       // Fallback: recargar y verificar si el backend igualmente marcó checkout
@@ -596,10 +595,10 @@ export function useReservations() {
         setReservations(fresh)
         const updated = fresh.find(r => r.id === id)
         if (updated && (updated.status === 'completada' || updated.realCheckOutDateTime)) {
-          try { window.dispatchEvent(new Event('beds:reload')) } catch {}
+          window.dispatchEvent(new Event('beds:reload'))
           return
         }
-      } catch {}
+      } catch { /* si no se puede recargar, se muestra el error original */ }
       const anyErr: any = error as any
       const msg =
         anyErr?.response?.data?.detail ||
@@ -618,7 +617,7 @@ export function useReservations() {
     try {
       await extendStayRequest(reservationId, newCheckOut)
       await loadReservations({ silent: true })
-      try { window.dispatchEvent(new Event('beds:reload')) } catch {}
+      window.dispatchEvent(new Event('beds:reload'))
       return { ok: true }
     } catch (error) {
       console.error("Error extendiendo estad?a:", error)

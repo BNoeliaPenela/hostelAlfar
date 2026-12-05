@@ -4,6 +4,7 @@ import { Outlet, useLocation } from "react-router-dom";
 import Sidebar from "@/components/layout/Sidebar";
 import { NAV_ITEMS } from "@/components/layout/navItems";
 import { AppHeader } from "@/components/layout/AppHeader";
+import { ErrorBoundary } from "@/components/layout/ErrorBoundary";
 
 export default function HomePage() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -48,7 +49,10 @@ export default function HomePage() {
         <div className="relative">
           <AppHeader title={title} onMenuClick={() => setIsSidebarOpen(true)} />
           <section className="card min-h-[500px] p-4 sm:p-6">
-            <Outlet />
+            {/* key: al cambiar de sección se limpia el error */}
+            <ErrorBoundary key={location.pathname}>
+              <Outlet />
+            </ErrorBoundary>
           </section>
         </div>
       </main>

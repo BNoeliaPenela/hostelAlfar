@@ -180,7 +180,7 @@ export async function fetchReservations(): Promise<reservation[]> {
     bedNumber: c.cama_numero ?? null,
   }))
       // Estado base segun backend
-      let uiStatus = mapApiEstadoToUi(r)
+      const uiStatus = mapApiEstadoToUi(r)
       // Si aún no hizo check-in pero está dentro de la ventana previa al check-in, mostrar "en_progreso" en UI
       return {
         id: r.id,
@@ -217,7 +217,7 @@ export async function fetchActiveReservations(): Promise<reservation[]> {
         bedNumber: c.cama_numero ?? null,
       }))
 
-      let uiStatus = mapApiEstadoToUi(r)
+      const uiStatus = mapApiEstadoToUi(r)
       return {
         id: r.id,
         checkIn: parseBackendDate(r.check_in),

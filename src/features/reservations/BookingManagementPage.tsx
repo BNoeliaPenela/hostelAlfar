@@ -240,10 +240,7 @@ export function BookingManagementPage() {
       )}
 
       <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-3xl font-bold text-gray-900">Reservas</h2>
-          <p className="text-gray-600 mt-1">Gestión rápida y clara para el staff</p>
-        </div>
+        <p className="text-sm text-muted-foreground">Gestión rápida y clara para el staff</p>
         <Button onClick={handleNewReservation} size="lg">
           <Plus className="h-5 w-5 mr-2" />
           Nueva Reserva

@@ -72,12 +72,12 @@ const GuestsPage = () => {
     <div className="space-y-6">
       <Card>
         <CardHeader className="pb-4">
-          <CardTitle className="text-2xl">Historial de huespedes</CardTitle>
-          <CardDescription>Busca y consulta la informacion registrada para cada huesped.</CardDescription>
+          <CardTitle className="text-lg">Buscar huésped</CardTitle>
+          <CardDescription>Busca y consulta la información registrada para cada huésped.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="guest-search">Busqueda por nombre o DNI</Label>
+            <Label htmlFor="guest-search">Búsqueda por nombre o DNI</Label>
             <div className="flex flex-col gap-3 sm:flex-row">
               <div className="relative flex-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
